@@ -2,25 +2,37 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 
-	"github.com/kbinani/screenshot"
-	"github.com/safkhamezadeh/screenstreaming/io"
+	"github.com/gorilla/websocket"
 )
 
+// Upgrader is used to upgrade HTTP connections to WebSocket connections.
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		return true
+	},
+}
+
+func wsHandler(w http.ResponseWriter, r *http.Request) {
+	// Upgrade the HTTP connection to a WebSocket connection
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		fmt.Println("Error upgrading:", err)
+		return
+	}
+	defer conn.Close()
+	// Listen for incoming messages and keep sending screenshots at 30 fps
+	for {
+
+	}
+}
+
 func main() {
-	bounds := screenshot.GetDisplayBounds(0)
-	img, err := screenshot.CaptureRect(bounds)
+	http.HandleFunc("/ws", wsHandler)
+	fmt.Println("WebSocket server started on :8080")
+	err := http.ListenAndServe(":8080", nil)
 	if err != nil {
-		fmt.Println("Could not take screenshot:", err)
-		return
+		fmt.Println("Error starting server:", err)
 	}
-
-	// Save it in a folder called "test" next to where you run the program.
-	path, err := io.SaveImage(img, "test")
-	if err != nil {
-		fmt.Println("Could not save image:", err)
-		return
-	}
-
-	fmt.Println("Saved to", path)
 }
