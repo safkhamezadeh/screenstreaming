@@ -1,10 +1,15 @@
 package connection
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/safkhamezadeh/screenstreaming/capture"
 )
 
 var upgrader = websocket.Upgrader{
@@ -22,7 +27,38 @@ func WsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 	// Listen for incoming messages and keep sending screenshots at 30 fps
+	go listen(conn)
+	go sendScreen(conn, 30.0)
+
+}
+
+func listen(conn *websocket.Conn) {
 	for {
 
 	}
+}
+
+func sendScreen(conn *websocket.Conn, width, height, interval int) error {
+	ticker := time.NewTicker(time.Duration(interval) * time.Second)
+	defer ticker.Stop()
+
+	var buf bytes.Buffer
+	for range ticker.C {
+		img, err := capture.Screenshot(width, height)
+		if err != nil {
+			log.Printf("screenshot: %v", err)
+			continue
+		}
+
+		buf.Reset()
+		if err := png.Encode(&buf, img); err != nil {
+			log.Printf("png encode: %v", err)
+			continue
+		}
+
+		if err := conn.WriteMessage(websocket.BinaryMessage, buf.Bytes()); err != nil {
+			return fmt.Errorf("write: %w", err) // client gone, stop the loop
+		}
+	}
+	return nil
 }
